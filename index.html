@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Divisor de Despesas</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f7f6;
+            color: #333;
+        }
+        .container {
+            max-width: 600px;
+            margin: auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+        }
+        input, button {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        .participant {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: #ecf0f1;
+            margin-bottom: 5px;
+            border-radius: 4px;
+        }
+        .remove-btn {
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .remove-btn:hover {
+            background-color: #c0392b;
+        }
+        #results {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+        .balance {
+            font-weight: bold;
+            color: #27ae60;
+        }
+        .negative-balance {
+            color: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Divisor de Despesas</h1>
+
+    <input type="text" id="nomeInput" placeholder="Nome do participante">
+    <input type="number" id="valorInput" placeholder="Valor que pagou (R$)" step="0.01">
+    <button onclick="adicionarParticipante()">Adicionar Participante</button>
+    <button onclick="limparTodos()">Limpar Todos os Dados</button>
+
+    <div id="listaParticipantes"></div>
+
+    <hr>
+
+    <button onclick="calcular()">Calcular Divisão</button>
+
+    <div id="results"></div>
+</div>
+
+<script>
+    let pagamentos = {};
+
+    function adicionarParticipante() {
+        const nome = document.getElementById('nomeInput').value;
+        const valor = parseFloat(document.getElementById('valorInput').value);
+
+        if (!nome || isNaN(valor) || valor < 0) {
+            alert("Por favor, insira um nome válido e um valor pago.");
+            return;
+        }
+
+        if (pagamentos[nome]) {
+            pagamentos[nome] += valor;
+        } else {
+            pagamentos[nome] = valor;
+        }
+
+        atualizarListaParticipantes();
+        document.getElementById('nomeInput').value = '';
+        document.getElementById('valorInput').value = '';
+    }
+
+    function atualizarListaParticipantes() {
+        const listaDiv = document.getElementById('listaParticipantes');
+        listaDiv.innerHTML = '';
+        for (const [nome, valor] of Object.entries(pagamentos)) {
+            const p = document.createElement('div');
+            p.className = 'participant';
+            p.innerHTML = `
+                <span>${nome}</span>
+                <span>R$ ${valor.toFixed(2)}</span>
+                <button class="remove-btn" onclick="removerParticipante('${nome}')">Remover</button>
+            `;
+            listaDiv.appendChild(p);
+        }
+    }
+
+    function removerParticipante(nome) {
+        delete pagamentos[nome];
+        atualizarListaParticipantes();
+    }
+
+    function limparTodos() {
+        pagamentos = {};
+        atualizarListaParticipantes();
+        document.getElementById('results').innerHTML = '';
+    }
+
+    function calcular() {
+        const resultsDiv = document.getElementById('results');
+        resultsDiv.innerHTML = '';
+
+        if (Object.keys(pagamentos).length === 0) {
+            resultsDiv.innerHTML = '<p>Adicione pelo menos um participante.</p>';
+            return;
+        }
+
+        const totalGasto = Object.values(pagamentos).reduce((acc, curr) => acc + curr, 0);
+        const numeroDeParticipantes = Object.keys(pagamentos).length;
+        const valorJusto = totalGasto / numeroDeParticipantes;
+
+        resultsDiv.innerHTML += `<h3>Resumo das Contas</h3>`;
+        resultsDiv.innerHTML += `<p><strong>Total Gasto:</strong> R$ ${totalGasto.toFixed(2)}</p>`;
+        resultsDiv.innerHTML += `<p><strong>Valor Justo por Pessoa:</strong> R$ ${valorJusto.toFixed(2)}</p>`;
+
+        const saldos = {};
+        for (const [nome, valor] of Object.entries(pagamentos)) {
+            saldos[nome] = valor - valorJusto;
+            const p = document.createElement('p');
+            const saldoFormatado = saldos[nome].toFixed(2);
+            if (saldos[nome] > 0) {
+                p.innerHTML = `${nome} gastou a mais. Saldo a receber: <span class="balance">R$ ${saldoFormatado}</span>`;
+            } else if (saldos[nome] < 0) {
+                p.innerHTML = `${nome} gastou a menos. Saldo a pagar: <span class="negative-balance">R$ ${Math.abs(saldoFormatado).toFixed(2)}</span>`;
+            } else {
+                p.innerHTML = `${nome} pagou exatamente a sua parte.`;
+            }
+            resultsDiv.appendChild(p);
+        }
+
+        resultsDiv.innerHTML += `<h3>Pagamentos para Acertar as Contas</h3>`;
+
+        const devedores = Object.entries(saldos).filter(([_, saldo]) => saldo < 0).sort((a, b) => a[1] - b[1]);
+        const credores = Object.entries(saldos).filter(([_, saldo]) => saldo > 0).sort((a, b) => b[1] - a[1]);
+
+        let i = 0, j = 0;
+        while (i < devedores.length && j < credores.length) {
+            let [devedorNome, devedorSaldo] = devedores[i];
+            let [credorNome, credorSaldo] = credores[j];
+
+            const valorATransferir = Math.min(Math.abs(devedorSaldo), credorSaldo);
+
+            const p = document.createElement('p');
+            p.innerHTML = `<strong>${devedorNome}</strong> deve pagar <span class="negative-balance">R$ ${valorATransferir.toFixed(2)}</span> para <strong>${credorNome}</strong>`;
+            resultsDiv.appendChild(p);
+
+            devedores[i][1] += valorATransferir;
+            credores[j][1] -= valorATransferir;
+
+            if (devedores[i][1].toFixed(2) == 0) i++;
+            if (credores[j][1].toFixed(2) == 0) j++;
+        }
+    }
+</script>
+
+</body>
+</html>
